@@ -1,10 +1,14 @@
-# BA Touch FX
-
-**Blue Archive-inspired touch feedback for Android.**
-
-A drop-in touch overlay with its own color palette and visual effects. It keeps the familiar tap-and-drag feel of Blue Archive's `FX_Touch` style, without reusing the game's effect assets.
-
-![Android](https://img.shields.io/badge/Android-Framework-3DDC84?logo=android&logoColor=white) ![Java](https://img.shields.io/badge/Java-8-orange?logo=openjdk&logoColor=white) ![Integration](https://img.shields.io/badge/Integration-Java%20%7C%20Smali-blue) [![License](https://img.shields.io/badge/License-BA%20Touch%20FX%20License-lightgrey)](LICENSE)
+<div align="center">
+  <h1>BA Touch FX</h1>
+  <p><strong>Blue Archive-inspired touch effects for Android.</strong></p>
+  <p>A custom touch overlay with its own palette, tap patterns, trails, and particle effects.</p>
+  <p>
+    <img src="https://img.shields.io/badge/Android-Framework-3DDC84?logo=android&logoColor=white" alt="Android Framework" />
+    <img src="https://img.shields.io/badge/Java-8-orange?logo=openjdk&logoColor=white" alt="Java 8" />
+    <img src="https://img.shields.io/badge/Integration-Java%20%7C%20Smali-blue" alt="Java and Smali" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-BA%20Touch%20FX%20License-lightgrey" alt="BA Touch FX License" /></a>
+  </p>
+</div>
 
 ## Contents
 
@@ -14,8 +18,8 @@ A drop-in touch overlay with its own color palette and visual effects. It keeps 
 - [Compatibility](#compatibility)
 - [Repository layout](#repository-layout)
 - [Integration](#integration)
-  - [Java](#java-integration)
-  - [Smali](#smali-integration)
+  - [Java integration](#java-integration)
+  - [Smali integration](#smali-integration)
 - [Activity lifecycle](#activity-lifecycle)
 - [Rendering notes](#rendering-notes)
 - [License](#license)
@@ -24,15 +28,13 @@ A drop-in touch overlay with its own color palette and visual effects. It keeps 
 
 ## Overview
 
-BA Touch FX is a small Android touch-effect overlay inspired by the on-screen touch feedback in Blue Archive (`FX_Touch`-style). The interaction is familiar: tap for an impact effect, drag for a moving trail, and use multiple fingers at once. The palette, particles, and effect variations are custom.
+BA Touch FX is an Android touch overlay inspired by Blue Archive's on-screen touch effect (`FX_Touch`-style). It follows the same general interaction idea: taps trigger an impact effect, finger movement leaves a trail, and multiple fingers can be tracked at once. The colors and visual effects in this project are custom.
 
-The overlay observes touch input while allowing the normal Android view dispatch to continue. Your buttons, click listeners, and existing UI should keep working as usual.
+The overlay observes touch input while allowing normal Android view dispatch to continue. Existing buttons, click listeners, and app UI are not meant to be replaced by this effect layer.
 
-This repository contains the Java source and a Smali lifecycle example. It is a **source drop-in**, not a complete Android Studio or Gradle project.
+This repository includes the Java source, a full Smali implementation, and matching Java/Smali lifecycle examples. It is a **source drop-in**, not a complete Android Studio or Gradle project.
 
 ## Preview
-
-The two previews are placed side by side so they are easy to compare.
 
 <table>
   <tr>
@@ -56,11 +58,11 @@ The two previews are placed side by side so they are easy to compare.
 | Feature | Details |
 | --- | --- |
 | **Color palette** | 25 custom RGB colors with smooth transitions. |
-| **Touch trails** | A trail follows each active finger and fades shortly after release. |
-| **Multi-touch** | Tracks up to 32 Android pointer IDs, with an independent trail and tap pattern for each finger. |
-| **Tap variations** | Five impact styles: classic pulse, twin ripple, prism sweep, orbit halo, and triple echo. A variation won't repeat twice in a row. |
+| **Touch trails** | Each active finger gets its own trail, which fades shortly after release. |
+| **Multi-touch** | Tracks up to 32 Android pointer IDs. |
+| **Tap patterns** | Five impact styles: classic pulse, twin ripple, prism sweep, orbit halo, and triple echo. The same style is not played twice in a row. |
 | **Particles** | Bubble, soft-smoke, glow, and spectral-dust effects. |
-| **Rendering** | OpenGL ES 3.0 preferred, OpenGL ES 2.0 fallback, then Canvas if the GL renderer can't start. |
+| **Rendering** | OpenGL ES 3.0 first, OpenGL ES 2.0 fallback, then Canvas if the GL renderer cannot start. |
 | **Lifecycle handling** | Per-`Activity` guards prevent duplicate overlays and unnecessary renderer work. |
 
 ## Compatibility
@@ -68,58 +70,68 @@ The two previews are placed side by side so they are easy to compare.
 - Java 8 compatible.
 - No lambda expressions, method references, or Stream API.
 - Uses Android framework classes; no third-party Java libraries are bundled.
-- No Gradle wrapper, manifest, or build configuration is included. Use the Android build setup already in your project.
+- No Gradle wrapper, manifest, or build configuration is included. Use the build setup already present in your Android project.
 - OpenGL rendering is skipped below Android API 8. The Canvas fallback and legacy single-touch input path are used instead.
 
 ## Repository layout
 
+The Java source lives in the top-level `java/` directory. The `integration/` directory contains the lifecycle examples and the complete Smali class set.
+
 ```text
-BA-Touch-FX/
+BA-Touch-FX-main/
 ├── README.md
 ├── LICENSE
-├── app/
-│   └── src/
-│       └── main/
-│           └── java/
-│               └── com/
-│                   └── ridhoae303/
-│                       └── touchfx/
-│                           └── TouchEvent.java
+├── java/
+│   └── com/ridhoae303/touchfx/
+│       └── TouchEvent.java
 └── integration/
-    └── TouchEvent_lifecycle.smali.example
+    ├── TouchEvent_lifecycle.java.example
+    ├── TouchEvent_lifecycle.smali.example
+    └── smali/
+        └── com/ridhoae303/touchfx/
+            ├── TouchEvent.smali
+            └── TouchEvent$*.smali
 ```
+
+`TouchEvent$*.smali` represents the companion and inner-class files included alongside `TouchEvent.smali`. Keep the complete set together when using the Smali implementation.
 
 ## Integration
 
-Choose the integration path that matches your project. For a regular Android source project, use Java. For an APK patch, compile the class into DEX first, then add the lifecycle calls in Smali.
+Pick **one** implementation path for your app: Java source or the provided Smali class set. Both paths use the same four lifecycle calls. Do not add both implementations to the same APK.
 
 ### Java integration
 
-#### 1. Add the source file
+#### 1. Add `TouchEvent.java` to your project
 
-Copy `TouchEvent.java` into your app:
+The source file in this repository is:
+
+```text
+java/com/ridhoae303/touchfx/TouchEvent.java
+```
+
+Copy it into the matching package directory in your Android project's source set. For a typical Gradle app, that destination would be:
 
 ```text
 app/src/main/java/com/ridhoae303/touchfx/TouchEvent.java
 ```
 
-The package is already declared in the source:
+The source already declares this package:
 
 ```java
 package com.ridhoae303.touchfx;
 ```
 
-#### 2. Import the class
+#### 2. Add the import
 
-Add this import to the `Activity`:
+In your `Activity`:
 
 ```java
 import com.ridhoae303.touchfx.TouchEvent;
 ```
 
-#### 3. Hook the Activity lifecycle
+#### 3. Add the four lifecycle calls
 
-Call `installTouchEffectsAfterSetContentView()` after `setContentView()`. Keep the other calls in their matching lifecycle methods:
+Use the Java example at [`integration/TouchEvent_lifecycle.java.example`](integration/TouchEvent_lifecycle.java.example), or merge the following overrides into your existing `Activity`:
 
 ```java
 @Override
@@ -149,21 +161,19 @@ protected void onDestroy() {
 }
 ```
 
-Using a custom root view? That's fine. Call `installTouchEffectsAfterSetContentView(this)` immediately after `setContentView(rootLayout)`.
-
-#### 4. Keep a single touch renderer
-
-Don't stack another touch renderer over this one. Multiple overlays can draw on top of each other and waste rendering work.
+`this` is the current `Activity` instance. Keep your existing layout and `setContentView(...)` call; install the effect immediately after that call. If you use a custom root view, the same rule applies.
 
 ### Smali integration
 
-The snippets below belong in your existing `Activity` Smali file. They are **not** a standalone Smali implementation. The `TouchEvent` class must already be present in the APK's DEX with this descriptor:
+The complete Smali implementation is included under:
 
-```smali
-Lcom/ridhoae303/touchfx/TouchEvent;
+```text
+integration/smali/com/ridhoae303/touchfx/
 ```
 
-If you're patching a decompiled APK, compile `TouchEvent.java` into DEX and add it to the APK first (or convert the compiled class to Smali and include it). Then add the matching call to each lifecycle method.
+Copy **all 25 `.smali` files** from that package directory into the matching package directory in your decompiled APK's Smali tree. Do not copy only `TouchEvent.smali`; its companion and inner-class files are part of the implementation.
+
+Then add the four calls from [`integration/TouchEvent_lifecycle.smali.example`](integration/TouchEvent_lifecycle.smali.example) to your existing `Activity` Smali file:
 
 ```smali
 # MainActivity.onCreate()
@@ -183,37 +193,39 @@ invoke-static {p0}, Lcom/ridhoae303/touchfx/TouchEvent;->resumeTouchEffectsInOnR
 invoke-static {p0}, Lcom/ridhoae303/touchfx/TouchEvent;->removeTouchEffectsInOnDestroy(Landroid/app/Activity;)V
 ```
 
-`p0` is the current `Activity` instance in these instance methods. Keep the method names and descriptors exactly as shown. A copy of the snippets is included at [`integration/TouchEvent_lifecycle.smali.example`](integration/TouchEvent_lifecycle.smali.example).
+`p0` is the current `Activity` instance in an instance method. It serves the same purpose as `this` in the Java example. Keep the method names and descriptors exactly as shown, and place each call at the matching lifecycle point.
+
+If you are working with a multidex APK, put the complete Smali class set in a valid Smali DEX directory used by your patching setup. Keep the main class and its companion classes together.
 
 ## Activity lifecycle
 
-| Method | Where to call it | What it does |
+| `Activity` method | Call placement | Purpose |
 | --- | --- | --- |
-| `installTouchEffectsAfterSetContentView(Activity)` | After `setContentView()` in `onCreate()` | Installs one overlay for that `Activity` instance. Repeated calls are ignored while installation is pending or complete. |
-| `pauseTouchEffectsInOnPause(Activity)` | Before `super.onPause()` | Pauses the effect layer while the `Activity` is in the background. |
-| `resumeTouchEffectsInOnResume(Activity)` | After `super.onResume()` | Resumes the effect layer. |
-| `removeTouchEffectsInOnDestroy(Activity)` | Before `super.onDestroy()` | Removes the overlay and restores the original content view where possible. This is final cleanup. |
+| `onCreate()` | Immediately after `setContentView(...)` | Installs the touch overlay. |
+| `onPause()` | Before `super.onPause()` | Pauses the effect layer while the Activity is in the background. |
+| `onResume()` | After `super.onResume()` | Resumes the effect layer. |
+| `onDestroy()` | Before `super.onDestroy()` | Removes the overlay and restores the original content view where possible. This is final cleanup. |
 
-The guard is per `Activity`, not global, so separate `Activity` instances can each have their own overlay. Duplicate calls are handled safely, but the clean setup is still one call at each matching lifecycle point.
+The guard is per `Activity`, not global. Separate `Activity` instances can each have their own overlay, and repeated calls for the same instance are handled safely.
 
-**Heads-up:** `removeTouchEffectsInOnDestroy()` is terminal for that `Activity` instance. Don't use it as a substitute for pausing; after removal, that instance isn't meant to install the overlay again.
+**Important:** `removeTouchEffectsInOnDestroy()` is terminal for that `Activity` instance. Do not use it as a temporary pause; after removal, that instance is not meant to install the overlay again.
 
 ## Rendering notes
 
-- The renderer tries OpenGL ES 3.0 first when available, then OpenGL ES 2.0. If EGL setup or rendering fails, it falls back to Canvas.
-- The GL renderer allocates a direct vertex buffer of `102,400 × 6 × 4` bytes (about **2.34 MiB**). That's the vertex buffer alone, not the total graphics memory used by the app.
+- The renderer tries OpenGL ES 3.0 first, then OpenGL ES 2.0. If EGL setup or rendering fails, it falls back to Canvas.
+- The GL renderer allocates a direct vertex buffer of `102,400 × 6 × 4` bytes (about **2.34 MiB**). That is the vertex buffer alone, not the app's total graphics memory use.
 - Effect state uses fixed pools: 32 touch tracks, 96 trail points per track, 32 tap-ring slots, and 160 particle slots. Up to 24 bubbles can be active at once.
-- Frames are requested while effects are active. The renderer doesn't keep requesting animation frames once everything is idle.
+- Frames are requested while effects are active. The renderer stops requesting animation frames once everything is idle.
 
 These are implementation details, not an FPS or battery-life guarantee. Actual performance depends on the device, Android version, and graphics driver.
 
 ## License
 
-This project is distributed under the **BA Touch FX License**, a custom license for this repository. Read [`LICENSE`](LICENSE) before using, modifying, or redistributing the code.
+This project uses the **BA Touch FX License**, a custom license written for this repository. Read [`LICENSE`](LICENSE) before using, modifying, or redistributing the code.
 
 ## Disclaimer
 
-BA Touch FX is an unofficial, fan-made project inspired by Blue Archive's on-screen touch effect (`FX_Touch`-style). The implementation, color palette, and visual variations are custom; this repository does not include official game assets. Blue Archive and its related names and trademarks belong to their respective owners. This project is not affiliated with, endorsed by, or connected to the official game or its publisher.
+BA Touch FX is an unofficial, fan-made project inspired by Blue Archive's on-screen touch effect (`FX_Touch`-style). The implementation, color palette, and visual variations are custom, and this repository does not include official game assets. Blue Archive and its related names and trademarks belong to their respective owners. This project is not affiliated with, endorsed by, or connected to the official game or its publisher.
 
 ## Credits
 
