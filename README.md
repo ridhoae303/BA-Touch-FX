@@ -14,6 +14,16 @@ An Android take on Blue Archive's `FX_Touch`-style touch effect. It keeps the fa
 
 The touch overlay observes the event stream and then lets normal Android view dispatch continue. It isn't meant to replace your buttons, click listeners, or app UI.
 
+## Preview
+
+### Touch effect
+
+https://github.com/user-attachments/assets/ec8e3bba-1160-419e-b6a1-2b42f23acf9c
+
+### Finger movement animation
+
+https://github.com/user-attachments/assets/0a2b01da-f884-4df1-a82e-9f56d98e03d4
+
 ## Repository layout
 
 ```text
