@@ -1,1 +1,11 @@
-Haha! You're so nosy that you're checking my commit history.
+# MainActivity.onCreate(), immediately AFTER setContentView(rootLayout)
+invoke-static {p0}, Lcom/ridhoae303/touchfx/TouchEvent;->installTouchEffectsAfterSetContentView(Landroid/app/Activity;)V
+
+# MainActivity.onPause(), BEFORE invoke-super
+invoke-static {p0}, Lcom/ridhoae303/touchfx/TouchEvent;->pauseTouchEffectsInOnPause(Landroid/app/Activity;)V
+
+# MainActivity.onResume(), AFTER invoke-super
+invoke-static {p0}, Lcom/ridhoae303/touchfx/TouchEvent;->resumeTouchEffectsInOnResume(Landroid/app/Activity;)V
+
+# MainActivity.onDestroy(), BEFORE invoke-super
+invoke-static {p0}, Lcom/ridhoae303/touchfx/TouchEvent;->removeTouchEffectsInOnDestroy(Landroid/app/Activity;)V
