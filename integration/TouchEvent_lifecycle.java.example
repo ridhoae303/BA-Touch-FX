@@ -1,0 +1,36 @@
+// Add these imports to your Activity if they are not already present.
+import android.os.Bundle;
+import com.ridhoae303.touchfx.TouchEvent;
+
+// Add these overrides to your existing Activity class.
+// Keep your own layout and setContentView(...) implementation.
+
+@Override
+protected void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    setContentView(R.layout.activity_main);
+
+    // Install after the Activity content view has been set.
+    TouchEvent.installTouchEffectsAfterSetContentView(this);
+}
+
+@Override
+protected void onPause() {
+    // Pause before the Activity enters the background.
+    TouchEvent.pauseTouchEffectsInOnPause(this);
+    super.onPause();
+}
+
+@Override
+protected void onResume() {
+    super.onResume();
+    // Resume after the Activity becomes active again.
+    TouchEvent.resumeTouchEffectsInOnResume(this);
+}
+
+@Override
+protected void onDestroy() {
+    // Remove the overlay during final Activity cleanup.
+    TouchEvent.removeTouchEffectsInOnDestroy(this);
+    super.onDestroy();
+}
