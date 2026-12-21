@@ -1,14 +1,13 @@
-<div align="center">
-  <h1>BA Touch FX</h1>
-  <p><strong>Blue Archive-inspired touch effects for Android.</strong></p>
-  <p>A custom touch overlay with its own palette, tap patterns, trails, and particle effects.</p>
-  <p>
-    <img src="https://img.shields.io/badge/Android-Framework-3DDC84?logo=android&logoColor=white" alt="Android Framework" />
-    <img src="https://img.shields.io/badge/Java-8-orange?logo=openjdk&logoColor=white" alt="Java 8" />
-    <img src="https://img.shields.io/badge/Integration-Java%20%7C%20Smali-blue" alt="Java and Smali" />
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-BA%20Touch%20FX%20License-lightgrey" alt="BA Touch FX License" /></a>
-  </p>
-</div>
+# BA Touch FX
+
+**Blue Archive-inspired touch effects for Android.**
+
+A custom touch overlay with its own palette, tap patterns, trails, and particle effects.
+
+![Android Framework](https://img.shields.io/badge/Android-Framework-3DDC84?logo=android&logoColor=white)
+![Java 8](https://img.shields.io/badge/Java-8-orange?logo=openjdk&logoColor=white)
+![Java and Smali](https://img.shields.io/badge/Integration-Java%20%7C%20Smali-blue)
+[![BA Touch FX License](https://img.shields.io/badge/License-BA%20Touch%20FX%20License-lightgrey)](LICENSE)
 
 ## Contents
 
