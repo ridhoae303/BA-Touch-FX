@@ -1,19 +1,10 @@
-<div align="center">
-
 # BA Touch FX
 
 **Blue Archive-inspired touch feedback for Android.**
 
 A drop-in touch overlay with its own color palette and visual effects. It keeps the familiar tap-and-drag feel of Blue Archive's `FX_Touch` style, without reusing the game's effect assets.
 
-<p>
-  <img src="https://img.shields.io/badge/Android-Framework-3DDC84?logo=android&logoColor=white" alt="Android Framework" />
-  <img src="https://img.shields.io/badge/Java-8-orange?logo=openjdk&logoColor=white" alt="Java 8" />
-  <img src="https://img.shields.io/badge/Integration-Java%20%7C%20Smali-blue" alt="Java and Smali integration" />
-  <img src="https://img.shields.io/badge/License-BA%20Touch%20FX%20License-lightgrey" alt="BA Touch FX License" />
-</p>
-
-</div>
+![Android](https://img.shields.io/badge/Android-Framework-3DDC84?logo=android&logoColor=white) ![Java](https://img.shields.io/badge/Java-8-orange?logo=openjdk&logoColor=white) ![Integration](https://img.shields.io/badge/Integration-Java%20%7C%20Smali-blue) [![License](https://img.shields.io/badge/License-BA%20Touch%20FX%20License-lightgrey)](LICENSE)
 
 ## Contents
 
