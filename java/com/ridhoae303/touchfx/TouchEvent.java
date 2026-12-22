@@ -34,21 +34,10 @@ import javax.microedition.khronos.egl.EGLContext;
 import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.opengles.GL10;
 
-/**
- * Runtime Blue Archive-inspired touch FX.
- * Smali entry point: TouchEvent.installTouchEffectsAfterSetContentView(Activity).
- * This source intentionally uses Java anonymous classes, not lambdas or method references.
- * v14 adds per-Activity idempotent guards for install, pause, resume, and destroy calls.
- * Five non-repeating tap-impact patterns and the v13 visual/resource profile are preserved.
- * Tap patterns are geometry-only accents;
- * no fireworks, shards, confetti, or star-burst particles are created.
- */
 public final class TouchEvent {
-    // SDK_INT was introduced in API 4. On API 1-3, safely assume legacy Canvas/single-touch.
     private static final int ANDROID_API = readAndroidApiLevel();
     private static final WeakHashMap<Activity, WeakReference<View>> INSTALLED =
             new WeakHashMap<Activity, WeakReference<View>>();
-    // Weak keys prevent Activity leaks; guard values never retain their Activity key.
     private static final WeakHashMap<Activity, ActivityGuard> ACTIVITY_GUARDS =
             new WeakHashMap<Activity, ActivityGuard>();
     private static final int LIFECYCLE_UNKNOWN = 0;
@@ -58,11 +47,6 @@ public final class TouchEvent {
     private TouchEvent() {
     }
 
-    /**
-     * Install the touch overlay after Activity.setContentView() has finished.
-     * Idempotent per Activity: repeated calls from any number of classes create at most
-     * one install request and one overlay. A failed install may be retried explicitly.
-     */
     public static void installTouchEffectsAfterSetContentView(final Activity activity) {
         if (activity == null || activity.isFinishing()) {
             return;
@@ -80,14 +64,12 @@ public final class TouchEvent {
                         success = installTouchEffectsInternal(activity, guard);
                     }
                 } catch (Throwable ignored) {
-                    // Touch FX is optional; an install failure must not crash the host Activity.
                 } finally {
                     finishInstall(guard, success);
                     if (success) {
                         try {
                             applyLifecycleToInstalledLayer(activity, guard);
                         } catch (Throwable ignored) {
-                            // Rendering recovery remains isolated from the host Activity.
                         }
                     }
                 }
@@ -98,11 +80,6 @@ public final class TouchEvent {
         }
     }
 
-    /**
-     * Remove the overlay and restore the original content view from Activity.onDestroy().
-     * Terminal and idempotent: once destroy is requested, later install/lifecycle calls
-     * for this Activity instance are ignored, including already queued callbacks.
-     */
     public static void removeTouchEffectsInOnDestroy(final Activity activity) {
         if (activity == null) {
             return;
@@ -122,17 +99,14 @@ public final class TouchEvent {
             }
         });
         if (!dispatched) {
-            // Mark state final; Activity teardown will release its whole view hierarchy.
             finishDestroy(guard);
         }
     }
 
-    /** Call from Activity.onPause(), before super.onPause(). Repeated calls are ignored. */
     public static void pauseTouchEffectsInOnPause(final Activity activity) {
         requestLifecycle(activity, LIFECYCLE_PAUSED);
     }
 
-    /** Call from Activity.onResume(), after super.onResume(). Repeated calls are ignored. */
     public static void resumeTouchEffectsInOnResume(final Activity activity) {
         requestLifecycle(activity, LIFECYCLE_RESUMED);
     }
@@ -201,7 +175,6 @@ public final class TouchEvent {
                 return false;
             }
             guard.destroyed = true;
-            // Queued install/lifecycle tasks retain this guard and will observe destroyed.
             return true;
         }
     }
@@ -279,20 +252,16 @@ public final class TouchEvent {
                     }
                     View view = getInstalled(activity);
                     if (!(view instanceof FxLayer)) {
-                        // Installation may still be queued. The successful installer will retry.
                         return;
                     }
                     try {
                         applyLifecycleToLayer((FxLayer) view, targetState);
                         markLifecycleApplied(guard, targetState);
                     } catch (Throwable ignored) {
-                        // Optional effect lifecycle failures must not crash the host Activity.
                     }
                 } finally {
                     finishLifecycleDispatch(guard);
                 }
-                // If another thread changed the desired lifecycle during the callback,
-                // schedule only the latest state rather than replaying every intermediate one.
                 scheduleLifecycleApply(activity, guard);
             }
         });
@@ -343,7 +312,6 @@ public final class TouchEvent {
         int appliedLifecycle = LIFECYCLE_UNKNOWN;
     }
 
-    // Internal only: used when the GL view has to swap itself for the Canvas fallback.
     private static Activity findActivity(Context context) {
         Context current = context;
         int depth = 0;
@@ -420,7 +388,6 @@ public final class TouchEvent {
             try {
                 candidate = createGlView(activity, state, preferredGlVersion);
             } catch (Throwable ignored) {
-                // A driver/EGL setup failure must not prevent the application UI from opening.
             }
             if (candidate instanceof FxLayer) {
                 layer = candidate;
@@ -464,7 +431,6 @@ public final class TouchEvent {
                 try {
                     parent.addView(content, Math.min(index, parent.getChildCount()), oldParams);
                 } catch (Throwable ignored) {
-                    // Best-effort rollback; never mask the original application exception.
                 }
             }
             fxLayer.dispose();
@@ -519,14 +485,12 @@ public final class TouchEvent {
                     try {
                         parent.addView(content, Math.min(index, parent.getChildCount()), params);
                     } catch (Throwable ignored) {
-                        // Activity teardown must continue even if a host refuses restoration.
                     }
                 }
             } else if (layer.getParent() == host) {
                 host.removeView(layer);
             }
         } catch (Throwable ignored) {
-            // Teardown is best-effort; always dispose renderer and clear registry below.
         } finally {
             if (layer instanceof FxLayer) {
                 ((FxLayer) layer).dispose();
@@ -538,10 +502,6 @@ public final class TouchEvent {
     }
 
     private static int detectPreferredGlVersion() {
-        // Do not use ConfigurationInfo.reqGlEsVersion here: it describes the GLES
-        // version required/declared by the application, NOT the device's maximum
-        // supported GLES version. The actual capability is tested by EGLConfigChooser
-        // and context creation below.
         if (ANDROID_API < 8) {
             return 0;
         }
@@ -553,7 +513,6 @@ public final class TouchEvent {
             Field field = Build.VERSION.class.getField("SDK_INT");
             return field.getInt(null);
         } catch (Throwable ignored) {
-            // SDK_INT does not exist on API 1-3. All version gates used here are false there.
             return 1;
         }
     }
@@ -577,10 +536,8 @@ public final class TouchEvent {
         }
         try {
             Method method = View.class.getMethod("setImportantForAccessibility", Integer.TYPE);
-            // View.IMPORTANT_FOR_ACCESSIBILITY_NO is the value 2.
             method.invoke(view, Integer.valueOf(2));
         } catch (Throwable ignored) {
-            // Accessibility hint is optional; it must not block effect installation.
         }
     }
 
@@ -616,9 +573,6 @@ public final class TouchEvent {
 
         @Override
         public boolean onTouchEvent(MotionEvent event) {
-            // Keep a touch sequence observable even when the original content is blank
-            // and none of its child views consumes ACTION_DOWN. Child controls still get
-            // first refusal through normal ViewGroup dispatch.
             return event != null;
         }
 
@@ -642,7 +596,6 @@ public final class TouchEvent {
                     try {
                         addView(oldView, Math.min(index, getChildCount()), params);
                     } catch (Throwable ignored) {
-                        // The application remains usable even if an optional overlay cannot be restored.
                     }
                 }
                 return false;
@@ -740,7 +693,6 @@ public final class TouchEvent {
     }
 
     private static final class EffectState {
-        // This is the hand-tuned RGB palette from MainActivity.RainbowDrawingView.
         private static final int[] RAINBOW_COLORS = new int[] {
                 Color.rgb(255, 80, 80), Color.rgb(255, 120, 90),
                 Color.rgb(255, 160, 80), Color.rgb(255, 200, 80),
@@ -756,12 +708,11 @@ public final class TouchEvent {
                 Color.rgb(180, 240, 255), Color.rgb(220, 180, 255),
                 Color.rgb(255, 255, 255)
         };
-        static final int MAX_TRAIL_TRACKS = 32; // Android pointer IDs are 0..31.
+        static final int MAX_TRAIL_TRACKS = 32;
         static final int MAX_TRAIL_POINTS = 96;
         static final int MAX_RINGS = 32;
         static final int MAX_PARTICLES = 160;
         static final int TAP_VARIANT_COUNT = 5;
-        // Uniformly reduce every tap pattern without changing trail or bubble sizing.
         static final float TAP_SIZE_SCALE = 0.80f;
         static final int TAP_CLASSIC_PULSE = 0;
         static final int TAP_TWIN_RIPPLE = 1;
@@ -830,8 +781,6 @@ public final class TouchEvent {
             if (eventTime <= 0L) {
                 eventTime = SystemClock.uptimeMillis();
             }
-            // MotionEvent timestamps should be monotonic. Clamp malformed/out-of-order
-            // deliveries so particle ages and trail interpolation never run backwards.
             if (eventTime < lastInputEventTime) {
                 eventTime = lastInputEventTime;
             }
@@ -855,9 +804,6 @@ public final class TouchEvent {
                     int historySize = MultiTouchCompat.getHistorySize(event);
                     int h;
                     int i;
-                    // MotionEvent can batch several historical samples into one delivery.
-                    // Consume those samples in order so the rendered head does not jump,
-                    // trail, or overtake the physical finger when the UI thread is busy.
                     for (h = 0; h < historySize; h++) {
                         long historyTime = MultiTouchCompat.getHistoricalEventTime(event, h);
                         for (i = 0; i < pointerCount; i++) {
@@ -949,8 +895,6 @@ public final class TouchEvent {
             track.lastSpectralSpawn = now;
             addTrailPoint(track, x, y, now);
 
-            // One restrained contact accent; travel particles are emitted only while moving.
-            // No radial shards, fireworks, or star-shaped sparkles are spawned on touch-down.
             int ring = ringWrite++ % MAX_RINGS;
             ringX[ring] = x;
             ringY[ring] = y;
@@ -1020,7 +964,6 @@ public final class TouchEvent {
                 eventTime = track.sampleTime;
             }
 
-            // Snapshot the segment endpoints once. Never mutate these inside the subdivision loop.
             final float segmentStartX = track.sampleX;
             final float segmentStartY = track.sampleY;
             final long segmentStartTime = track.sampleTime;
@@ -1032,8 +975,6 @@ public final class TouchEvent {
             }
 
             if (distance < density * MIN_INPUT_DISTANCE_DP && !forceEndpoint) {
-                // Keep the last committed sample unchanged so micro-movement accumulates
-                // instead of producing many nearly-overlapping vertices.
                     return;
             }
             if (distance < 0.001f) {
@@ -1051,7 +992,6 @@ public final class TouchEvent {
             float startY = segmentStartY;
             long startTime = segmentStartTime;
             if (distance > maxTail) {
-                // Keep only the newest part of a large input jump; don't draw a screen-wide catch-up line.
                 float skipped = distance - maxTail;
                 float ratio = skipped / distance;
                 startX = segmentStartX + dx * ratio;
@@ -1078,8 +1018,6 @@ public final class TouchEvent {
             final long endTime = eventTime;
             final float step = density * TRAIL_SAMPLE_STEP_DP;
 
-            // Use a small one-point update for short input deltas. For longer moves,
-            // sample a bounded quadratic curve twice per subdivision for a smooth stroke.
             if (distance < step * 0.75f) {
                 addTrailPoint(track, endX, endY, endTime);
             } else {
@@ -1089,7 +1027,6 @@ public final class TouchEvent {
                 float tangentX = startX - track.previousX;
                 float tangentY = startY - track.previousY;
                 float tangentLength = (float) Math.sqrt(tangentX * tangentX + tangentY * tangentY);
-                // Do not let an abrupt reversal pull the curve backwards across the finger.
                 if (tangentX * dx + tangentY * dy <= 0.0f) {
                     tangentX = 0.0f;
                     tangentY = 0.0f;
@@ -1105,8 +1042,6 @@ public final class TouchEvent {
                     tangentY = 0.0f;
                 }
 
-                // A midpoint control plus a tightly bounded prior tangent gives a gentle
-                // quadratic easing without letting the head overshoot the MotionEvent.
                 final float controlX = startX + dx * 0.5f + tangentX;
                 final float controlY = startY + dy * 0.5f + tangentY;
                 final long duration = Math.max(0L, endTime - startTime);
@@ -1127,7 +1062,6 @@ public final class TouchEvent {
                     float nextX;
                     float nextY;
                     if (i == steps) {
-                        // Avoid float-rounding duplicates: the head is exactly the finger position.
                         nextX = endX;
                         nextY = endY;
                     } else {
@@ -1141,10 +1075,8 @@ public final class TouchEvent {
                 }
             }
 
-            // Preserve the incoming segment direction for the next historical/current sample.
             track.previousX = startX;
             track.previousY = startY;
-            // The final sample is explicitly the real finger coordinate (no filtered head lag).
             if (track.sampleX != endX || track.sampleY != endY) {
                 addTrailPoint(track, endX, endY, endTime);
             }
@@ -1228,8 +1160,6 @@ public final class TouchEvent {
             if (!track.pointerDown) {
                 return;
             }
-            // Same cadence and channel-wise RGB interpolation as MainActivity:
-            // check every ~220 ms, then blend for ~455 ms without a hue-wheel shortcut.
             if (now - track.lastColorChange > (long) COLOR_CHECK_INTERVAL_MS) {
                 if (!track.colorTransitioning) {
                     track.previousColorIndex = track.colorIndex;
@@ -1291,8 +1221,6 @@ public final class TouchEvent {
                     break;
                 }
             }
-            // Keep movement responsive at ~60 Hz. A stationary held finger still needs
-            // color-transition updates, while released bubbles/rings only need ~30 Hz.
             if (pointerHeld && now - lastInputEventTime < 140L) {
                 return 16L;
             }
@@ -1417,14 +1345,12 @@ public final class TouchEvent {
         static float tailWidthProfile(float position) {
             float p = clamp(position, 0.0f, 1.0f);
             float smooth = p * p * (3.0f - 2.0f * p);
-            // Keep the tip narrow, then build width smoothly toward the finger.
             return 0.16f + 0.84f * smooth;
         }
 
         static float tailAlphaProfile(float position) {
             float p = clamp(position, 0.0f, 1.0f);
             float smooth = p * p * (3.0f - 2.0f * p);
-            // Opacity fades less aggressively than width so the tail remains readable.
             return 0.62f + 0.38f * smooth;
         }
 
@@ -1586,8 +1512,6 @@ public final class TouchEvent {
                                 Color.WHITE, (1.0f - p) * (1.0f - p) * 0.64f);
                     }
                 } else {
-                    // Classic Blue Archive-inspired pulse: broad outer ring, rotating inner arc,
-                    // and a short white-blue core pop. This remains one of the five variants.
                     float radius = density * (15.0f + 66.0f * eased);
                     float width = density * (2.5f - 0.9f * t);
                     float rotation = phase + t * 1.75f;
@@ -1608,7 +1532,6 @@ public final class TouchEvent {
                                 popAlpha * 0.82f, 26);
                     }
                 }
-                // Clear the tap-only transform before later trail/particle geometry is emitted.
                 writer.clearPositionScale();
             }
         }
@@ -1690,7 +1613,7 @@ public final class TouchEvent {
                                 * p.wobbleAmplitude;
                     }
                     int endColor = p.color;
-                    p.clear(); // Release the slot before spawning a subtle bubble-dissolve halo.
+                    p.clear();
                     if (bubbleExpired) {
                         spawnBubblePop(endX, endY, endColor, now);
                     }
@@ -1704,7 +1627,6 @@ public final class TouchEvent {
                 float x = p.x + p.vx * seconds;
                 float y = p.y + p.vy * seconds;
                 if (p.type == FxParticle.SMOKE) {
-                    // Match MainActivity's damped smoke drift without per-frame state mutation.
                     float dampedTravel = (1.0f - (float) Math.exp(-3.0f * seconds)) / 3.0f;
                     x = p.x + p.vx * dampedTravel;
                     y = p.y + p.vy * dampedTravel;
@@ -1738,7 +1660,6 @@ public final class TouchEvent {
             if (lastTapVariant < 0) {
                 next = randomInt(TAP_VARIANT_COUNT);
             } else {
-                // Pick from the other four variants so two consecutive taps never look identical.
                 next = randomInt(TAP_VARIANT_COUNT - 1);
                 if (next >= lastTapVariant) {
                     next++;
@@ -1749,8 +1670,6 @@ public final class TouchEvent {
         }
 
         private void spawnTouchImpact(float x, float y, int color, int variant, long now) {
-            // The ring renderer owns the visible tap pattern. This is only a restrained
-            // center glow, with a slightly different intensity/lifetime per pattern.
             float size;
             int alpha;
             long life;
@@ -1788,7 +1707,6 @@ public final class TouchEvent {
         }
 
         private void spawnBubblePop(float x, float y, int color, long now) {
-            // Bubbles dissolve with a tiny halo instead of exploding into fragments.
             spawnParticle(FxParticle.GLOW, x, y, 0.0f, -density * 0.6f,
                     density * 2.6f, color, 72, 220L,
                     0.0f, 0.0f, 0.0f, now);
@@ -1828,7 +1746,6 @@ public final class TouchEvent {
         }
 
         private void spawnSpectralParticle(float x, float y, int color, long now) {
-            // Soft spectral dust drifts gently around the color transition; no burst or fragments.
             spawnParticle(FxParticle.SPECTRAL,
                     x + (random01() - 0.5f) * density * 2.0f,
                     y + (random01() - 0.5f) * density * 2.0f,
@@ -1875,7 +1792,6 @@ public final class TouchEvent {
                     return index;
                 }
             }
-            // Bounded overflow policy: recycle the oldest particle, never allocate.
             int oldestIndex = 0;
             long oldestTime = Long.MAX_VALUE;
             for (i = 0; i < particles.length; i++) {
@@ -1941,7 +1857,6 @@ public final class TouchEvent {
         }
     }
 
-    /** MotionEvent multi-pointer and batched-history access kept in one compatibility shim. */
     private static final class MultiTouchCompat {
         static int getPointerCount(MotionEvent event) {
             return event.getPointerCount();
@@ -2071,8 +1986,6 @@ public final class TouchEvent {
                 "}\n";
 
         private final EffectState state;
-        // One direct buffer is both the CPU geometry workspace and the GL client buffer.
-        // This avoids keeping a second 1.5 MiB float[] copy and avoids a per-frame bulk copy.
         private final FloatBuffer vertexBuffer = ByteBuffer.allocateDirect(MAX_VERTICES * 6 * 4)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer();
         private final VertexWriter writer = new VertexWriter(vertexBuffer, MAX_VERTICES);
@@ -2242,7 +2155,6 @@ public final class TouchEvent {
                     if (!urgent) {
                         return;
                     }
-                    // A new MotionEvent must not wait behind a low-rate idle animation tick.
                     removeCallbacks(frameRunnable);
                     framePending = false;
                 }
@@ -2266,7 +2178,6 @@ public final class TouchEvent {
             if (!firstFrameDrawn && !watchdogScheduled) {
                 watchdogScheduled = postDelayed(surfaceWatchdog, 1800L);
             }
-            // Input events pre-empt a slow idle tick, while the 16 ms throttle still caps GL at ~60 Hz.
             queueFrameRequest(0L, true);
         }
 
@@ -2289,7 +2200,6 @@ public final class TouchEvent {
             try {
                 onPause();
             } catch (Throwable ignored) {
-                // Repeated or late framework pause callbacks must not break teardown.
             }
         }
 
@@ -2335,7 +2245,6 @@ public final class TouchEvent {
             synchronized (frameLock) {
                 framePending = false;
             }
-            // Do not clear active pointers here: GL-to-Canvas replacement shares this state.
             try {
                 if (lifecycleAction != LIFECYCLE_PAUSED) {
                     onPause();
@@ -2382,7 +2291,6 @@ public final class TouchEvent {
                                 clearFallbackRequest(this);
                             }
                         } else {
-                            // Do not permanently lock out a later recovery attempt.
                             clearFallbackRequest(this);
                         }
                         return;
@@ -2412,8 +2320,6 @@ public final class TouchEvent {
             synchronized (this) {
                 fallbackRunnable = fallbackTask;
             }
-            // View.post() can reject work before attachment. Clear the latch in that case
-            // so the first-frame watchdog or a later wake() can retry the Canvas fallback.
             if (!post(fallbackTask)) {
                 clearFallbackRequest(fallbackTask);
             }
@@ -2475,10 +2381,6 @@ public final class TouchEvent {
         }
     }
 
-    /**
-     * Selects an EGL window config with an alpha channel and an actual GLES renderable bit.
-     * GLES 3.0 is tried first; GLES 2.0 is the compatibility fallback.
-     */
     private static final class AdaptiveEGLConfigChooser implements GLSurfaceView.EGLConfigChooser {
         private static final int EGL_SURFACE_TYPE_VALUE = 0x3033;
         private static final int EGL_WINDOW_BIT_VALUE = 0x0004;
@@ -2502,8 +2404,6 @@ public final class TouchEvent {
         public EGLConfig chooseConfig(EGL10 egl, EGLDisplay display) {
             EGLConfig config = null;
             if (preferredVersion >= 3) {
-                // Prefer configs that can create either ES3 or ES2 contexts, making the
-                // fallback possible without changing the selected EGLConfig.
                 config = choose(egl, display, EGL_ES3_BIT_VALUE | EGL_ES2_BIT_VALUE);
                 if (config == null) {
                     config = choose(egl, display, EGL_ES3_BIT_VALUE);
@@ -2545,7 +2445,6 @@ public final class TouchEvent {
         }
     }
 
-    /** GLES 3.0 is preferred; context creation retries GLES 2.0 when the config allows it. */
     private static final class AdaptiveContextFactory implements GLSurfaceView.EGLContextFactory {
         private static final int EGL_CONTEXT_CLIENT_VERSION = 0x3098;
         private static final int EGL_RENDERABLE_TYPE_VALUE = 0x3040;
@@ -2571,7 +2470,6 @@ public final class TouchEvent {
                 renderable = 0;
             }
             if (renderable == 0) {
-                // Older EGL implementations may not expose config attributes reliably.
                 renderable = EGL_ES2_BIT_VALUE | (preferred >= 3 ? EGL_ES3_BIT_VALUE : 0);
             }
 
@@ -2605,7 +2503,6 @@ public final class TouchEvent {
                     return context;
                 }
             } catch (Throwable ignored) {
-                // Try the next supported context version or Canvas fallback.
             }
             return null;
         }
@@ -2616,13 +2513,11 @@ public final class TouchEvent {
                 try {
                     egl.eglDestroyContext(display, context);
                 } catch (Throwable ignored) {
-                    // Driver teardown errors must not interrupt Activity cleanup.
                 }
             }
         }
     }
 
-    /** Canvas fallback for devices without GLES 2.0 or with a failed GL/EGL setup. */
     private static final class CanvasFxView extends View implements FxLayer {
         private final EffectState state;
         private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -2679,8 +2574,6 @@ public final class TouchEvent {
                 }
                 drawTrails(canvas, now);
                 drawRings(canvas, now);
-                // Particle expiry can spawn a subtle bubble-dissolve halo. Query activity
-                // AFTER drawing so that the new halo keeps the fallback animation alive.
                 drawParticles(canvas, now);
                 stillActive = state.active(now);
             }
@@ -2948,7 +2841,6 @@ public final class TouchEvent {
                     int endColor = p.color;
                     p.clear();
                     if (bubbleExpired) {
-                        // Keep Canvas fallback behavior identical to the GL particle path.
                         state.spawnBubblePop(endX, endY, endColor, now);
                     }
                     continue;
